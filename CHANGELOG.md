@@ -4,6 +4,12 @@ All notable changes to mm will be documented in this file.
 
 The format is based loosely on Keep a Changelog, and versions are recorded using repository tags.
 
+## [0.10.1] - 2026-12-02
+
+### Fixed
+
+- `go install github.com/ziyan/mm/cmd/mm@latest` produces a binary named `mm`. The main package moved from `command/` to `cmd/mm/`. (#44)
+
 ## [0.10.0] - 2026-12-02
 
 ### Added
