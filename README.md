@@ -168,8 +168,12 @@ mm post thread <post-id>                       # view a thread
 mm post wait <channel>                         # block until the next post in a channel
 mm post wait --thread <post-id> --timeout 2h   # block until a reply in that thread
 mm post wait --thread <post-id> --user alice --match 'fixed|back'  # a specific reply
-# post wait polls (--interval, default 30s), prints the matching posts and exits 0,
-# or exits 1 after --timeout. --since counts earlier posts too (default: now).
+mm post wait --thread <post-id> --after <post-id>  # replies written after that post
+# post wait polls (--interval, default 30s), prints the matching posts and exits 0.
+# It exits 124 after --timeout, and 1 on any other failure.
+# Only posts written after the command starts count. A reply can arrive before
+# that, so after posting pass --after <id of your post>, or --since <time>.
+# System messages (joins, leaves) never count.
 mm post reply <post-id> <message>              # reply to a thread
 mm post reply <post-id> [message] -f log.txt   # reply with attachment(s)
 mm post edit <post-id> <new-message>           # edit a post
