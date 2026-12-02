@@ -46,8 +46,8 @@ go install github.com/ziyan/mm/cmd/mm@latest
 ```
 
 This puts `mm` in `$(go env GOPATH)/bin`. The release tags have no `v` prefix,
-so `@latest` builds the head of `main`. To build a release, name its tag in
-place of `latest`.
+so `@latest` builds the head of `main`. To build a release, 0.10.1 or later,
+name its tag in place of `latest`.
 
 ### Requirements
 
