@@ -86,7 +86,7 @@ jobs:
           LDFLAGS="-s -w -X github.com/ziyan/mm/internal/version.version=${VERSION} -X github.com/ziyan/mm/internal/version.commit=${COMMIT}"
           ext=""
           if [ "${{ matrix.goos }}" = "windows" ]; then ext=".exe"; fi
-          go build -mod=vendor -ldflags "${LDFLAGS}" -o mm-${{ matrix.goos }}-${{ matrix.goarch }}${ext} ./command/
+          go build -mod=vendor -ldflags "${LDFLAGS}" -o mm-${{ matrix.goos }}-${{ matrix.goarch }}${ext} ./cmd/mm/
 
       - name: Upload binary
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
