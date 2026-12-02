@@ -39,6 +39,16 @@ This produces a statically linked binary `./mm`. Copy it to your `$PATH`:
 sudo cp mm /usr/local/bin/
 ```
 
+### With go install
+
+```bash
+go install github.com/ziyan/mm/cmd/mm@latest
+```
+
+This puts `mm` in `$(go env GOPATH)/bin`. The release tags have no `v` prefix,
+so `@latest` builds the head of `main`. To build a release, 0.10.1 or later,
+name its tag in place of `latest`.
+
 ### Requirements
 
 - Go 1.25+

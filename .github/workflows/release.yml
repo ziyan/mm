@@ -62,7 +62,7 @@ jobs:
 
           go build -mod=vendor \
             -ldflags "-s -w -X github.com/ziyan/mm/internal/version.version=${VERSION} -X github.com/ziyan/mm/internal/version.commit=${COMMIT}" \
-            -o "dist/mm${{ matrix.extension }}" ./command/
+            -o "dist/mm${{ matrix.extension }}" ./cmd/mm/
 
       - name: Package
         id: package

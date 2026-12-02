@@ -117,7 +117,7 @@ func (c *Config) Save() error { ... }
 ### Project structure
 
 ```
-command/              # main entrypoint
+cmd/mm/               # main entrypoint
 internal/
   client/             # Mattermost API client wrapper
   commands/           # cobra command implementations
