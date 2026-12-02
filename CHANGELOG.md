@@ -4,6 +4,12 @@ All notable changes to mm will be documented in this file.
 
 The format is based loosely on Keep a Changelog, and versions are recorded using repository tags.
 
+## [0.9.1] - 2026-12-02
+
+### Security
+
+- Built with Go 1.26.11 and golang.org/x/net 0.62.0, which fix 11 known vulnerabilities that `govulncheck` reported as reachable from mm. (#39)
+
 ## [0.9.0] - 2026-10-16
 
 ### Added
