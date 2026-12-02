@@ -165,6 +165,11 @@ mm post list <channel> --full-id               # show full 26-char post IDs
 # --count (-n) and --since cannot be combined (--since returns all matching posts).
 # --threads is not supported with --json; use --collapse-threads instead.
 mm post thread <post-id>                       # view a thread
+mm post wait <channel>                         # block until the next post in a channel
+mm post wait --thread <post-id> --timeout 2h   # block until a reply in that thread
+mm post wait --thread <post-id> --user alice --match 'fixed|back'  # a specific reply
+# post wait polls (--interval, default 30s), prints the matching posts and exits 0,
+# or exits 1 after --timeout. --since counts earlier posts too (default: now).
 mm post reply <post-id> <message>              # reply to a thread
 mm post reply <post-id> [message] -f log.txt   # reply with attachment(s)
 mm post edit <post-id> <new-message>           # edit a post
