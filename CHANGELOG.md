@@ -4,6 +4,12 @@ All notable changes to mm will be documented in this file.
 
 The format is based loosely on Keep a Changelog, and versions are recorded using repository tags.
 
+## [0.10.0] - 2026-12-02
+
+### Added
+
+- `mm post wait` blocks until a new post matching the filters arrives in a channel or thread, and exits 124 if `--timeout` passes first. (#43)
+
 ## [0.9.1] - 2026-12-02
 
 ### Security
