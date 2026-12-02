@@ -370,7 +370,7 @@ func waitForPosts(ctx context.Context, fetchCreatedAfter postWaitFetchFunc, filt
 			// logged, then the second, fourth, eighth and so on.
 			failedPollCount++
 			if failedPollCount&(failedPollCount-1) == 0 {
-				log.Warningf("polling for posts failed %d times in a row, retrying: %v", failedPollCount, err)
+				log.Warningf("polling for posts failed (%d in a row), retrying: %v", failedPollCount, err)
 			}
 		}
 
