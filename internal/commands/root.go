@@ -62,8 +62,8 @@ func (self *exitCodeError) Unwrap() error {
 
 // ExitCode returns the exit status for an error that Execute returned.
 func ExitCode(err error) int {
-	if exitCodeErr, isExitCodeError := errors.AsType[*exitCodeError](err); isExitCodeError {
-		return exitCodeErr.exitCode
+	if exitError, isExitError := errors.AsType[*exitCodeError](err); isExitError {
+		return exitError.exitCode
 	}
 	return 1
 }

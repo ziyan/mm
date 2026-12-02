@@ -127,7 +127,6 @@ func TestIntegrationPostWaitSourcePagesAThread(t *testing.T) {
 	suffix := model.NewId()
 	root := createIntegrationPost(t, apiClient, channelId, "", "Paged thread root "+suffix)
 
-	// Two posts to a page, so that five replies take three requests.
 	source := &postWaitSource{apiClient: apiClient, rootId: root.Id, pageSize: 2}
 	newestCreateAt, err := source.newestCreateAt(ctx)
 	if err != nil || newestCreateAt != root.CreateAt {
@@ -143,18 +142,23 @@ func TestIntegrationPostWaitSourcePagesAThread(t *testing.T) {
 		t.Errorf("newestCreateAt() = %d, %v, want the last reply's %d", newestCreateAt, err, replies[4].CreateAt)
 	}
 
-	for _, cursorMillis := range []int64{0, root.CreateAt, replies[1].CreateAt, replies[4].CreateAt} {
-		posts, _, err := source.fetchCreatedAfter(ctx, cursorMillis)
-		if err != nil {
-			t.Fatalf("fetchCreatedAfter(%d) error: %v", cursorMillis, err)
-		}
-		got := sortedPostIdsCreatedAfter(posts, cursorMillis)
-		want := sortedPostIdsCreatedAfter(replies, cursorMillis)
-		if !reflect.DeepEqual(got, want) {
-			t.Errorf("fetchCreatedAfter(%d) = %v, want %v", cursorMillis, got, want)
-		}
-		if len(posts) != len(want) {
-			t.Errorf("fetchCreatedAfter(%d) returned %d posts, want %d and nothing else", cursorMillis, len(posts), len(want))
+	// Two posts to a page, so that five replies take three requests. With one
+	// post to a page, the first page from the start holds only the root.
+	for _, pageSize := range []int{1, 2} {
+		source.pageSize = pageSize
+		for _, cursorMillis := range []int64{0, root.CreateAt, replies[1].CreateAt, replies[4].CreateAt} {
+			posts, _, err := source.fetchCreatedAfter(ctx, cursorMillis)
+			if err != nil {
+				t.Fatalf("page size %d: fetchCreatedAfter(%d) error: %v", pageSize, cursorMillis, err)
+			}
+			got := sortedPostIdsCreatedAfter(posts, cursorMillis)
+			want := sortedPostIdsCreatedAfter(replies, cursorMillis)
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("page size %d: fetchCreatedAfter(%d) = %v, want %v", pageSize, cursorMillis, got, want)
+			}
+			if len(posts) != len(want) {
+				t.Errorf("page size %d: fetchCreatedAfter(%d) returned %d posts, want %d and nothing else", pageSize, cursorMillis, len(posts), len(want))
+			}
 		}
 	}
 }

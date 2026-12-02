@@ -13,6 +13,7 @@ import (
 	"github.com/mattermost/mattermost/server/public/model"
 	"github.com/spf13/cobra"
 	"github.com/ziyan/mm/internal/client"
+	"github.com/ziyan/mm/internal/config"
 	"github.com/ziyan/mm/internal/printer"
 )
 
@@ -207,6 +208,10 @@ func (self *postWaitSource) getChannelPostsSince(ctx context.Context, sinceMilli
 // written, or zero when there is none. It is the cutoff of a wait that was
 // given neither --since nor --after. Taken from the server, it does not depend
 // on this machine's clock agreeing with the server's.
+//
+// The cutoff is a time, so it cannot tell apart two posts stamped in the same
+// millisecond. A post that the server stamped no later than the newest one but
+// committed after this read does not count as new.
 func (self *postWaitSource) newestCreateAt(ctx context.Context) (int64, error) {
 	var postList *model.PostList
 	var err error
@@ -243,13 +248,14 @@ func (self *postWaitSource) fetchThreadPostsCreatedAfter(ctx context.Context, cu
 			return nil, response, err
 		}
 		// The next page starts after the last post of this one, which is the
-		// newest, with the ID breaking a tie the way the server breaks it.
+		// newest, with the ID breaking a tie the way the server breaks it. Every
+		// page carries the root, which is the last post only of a page that
+		// holds nothing else.
 		var lastPost *model.Post
 		for _, post := range postListPosts(postList) {
-			if post.Id == self.rootId {
-				continue // every page carries the root
+			if post.Id != self.rootId {
+				posts = append(posts, post)
 			}
-			posts = append(posts, post)
 			if lastPost == nil || post.CreateAt > lastPost.CreateAt ||
 				(post.CreateAt == lastPost.CreateAt && post.Id > lastPost.Id) {
 				lastPost = post
@@ -268,8 +274,11 @@ func (self *postWaitSource) fetchThreadPostsCreatedAfter(ctx context.Context, cu
 // and with nothing at all for a quiet channel, but its response is capped and
 // in no order, so a long one may have left out the very post being waited for.
 // A response shorter than a page is far below that cap and is used as it is.
-// Otherwise the channel is paged newest first, which leaves nothing out, until
-// a page reaches the cursor.
+// Otherwise the channel is paged newest first until a page reaches the cursor.
+//
+// Paging is by offset over a live channel. A post written during the walk
+// moves the later pages down and is read twice, which is harmless. A post
+// deleted during the walk moves them up, and the walk steps over one post.
 func (self *postWaitSource) fetchChannelPostsCreatedAfter(ctx context.Context, cursorMillis int64) ([]*model.Post, *model.Response, error) {
 	// The server only reads since as a cutoff when it is positive.
 	changedPostList, response, err := self.getChannelPostsSince(ctx, max(cursorMillis, 1))
@@ -344,6 +353,7 @@ func advancePostWaitCursor(cursorMillis int64, posts []*model.Post) int64 {
 // that a server restart or a network blip does not.
 func waitForPosts(ctx context.Context, fetchCreatedAfter postWaitFetchFunc, filter postWaitFilter, deadline time.Time, interval time.Duration) ([]*model.Post, error) {
 	cursorMillis := filter.sinceMillis
+	failedPollCount := 0
 	for {
 		posts, response, err := fetchCreatedAfter(ctx, cursorMillis)
 		switch {
@@ -352,10 +362,16 @@ func waitForPosts(ctx context.Context, fetchCreatedAfter postWaitFetchFunc, filt
 				return selectedPosts, nil
 			}
 			cursorMillis = advancePostWaitCursor(cursorMillis, posts)
+			failedPollCount = 0
 		case isRequestRefused(response):
 			return nil, fmt.Errorf("commands: polling for posts: %w", err)
 		default:
-			log.Warningf("polling for posts failed, retrying: %v", err)
+			// An outage can last for hours of polls. The first failure is
+			// logged, then the second, fourth, eighth and so on.
+			failedPollCount++
+			if failedPollCount&(failedPollCount-1) == 0 {
+				log.Warningf("polling for posts failed %d times in a row, retrying: %v", failedPollCount, err)
+			}
 		}
 
 		sleepDuration := interval
@@ -403,54 +419,7 @@ func postWaitRun(command *cobra.Command, arguments []string) error {
 		source.deadline = time.Now().Add(timeout)
 	}
 
-	filter := postWaitFilter{}
-	matchString, _ := command.Flags().GetString("match")
-	if matchString != "" {
-		filter.messagePattern, err = regexp.Compile(matchString)
-		if err != nil {
-			return fmt.Errorf("commands: invalid --match: %w", err)
-		}
-	}
-
-	username, _ := command.Flags().GetString("user")
-	username = strings.TrimPrefix(username, "@")
-	if username != "" {
-		user, _, err := apiClient.GetUserByUsername(ctx, username, "")
-		if err != nil {
-			return fmt.Errorf("commands: user %q not found: %w", username, err)
-		}
-		filter.userId = user.Id
-	}
-
-	isExcludingSelf, _ := command.Flags().GetBool("exclude-self")
-	if isExcludingSelf {
-		currentUser, _, err := apiClient.GetMe(ctx, "")
-		if err != nil {
-			return fmt.Errorf("commands: getting current user: %w", err)
-		}
-		filter.excludeUserId = currentUser.Id
-	}
-
-	threadPostId, _ := command.Flags().GetString("thread")
-	if threadPostId != "" {
-		thread, err := resolveThread(ctx, apiClient, threadPostId)
-		if err != nil {
-			return err
-		}
-		source.rootId = thread.RootID
-		filter.rootId = thread.RootID
-	} else {
-		teamId, err := resolveTeamId(ctx, command, apiClient, server)
-		if err != nil {
-			return err
-		}
-		source.channelId, err = resolveChannelId(ctx, apiClient, teamId, arguments[0])
-		if err != nil {
-			return err
-		}
-	}
-
-	filter.sinceMillis, err = resolvePostWaitCutoff(ctx, command, source)
+	filter, err := preparePostWait(ctx, command, arguments, source, server)
 	if err != nil {
 		return err
 	}
@@ -467,6 +436,67 @@ func postWaitRun(command *cobra.Command, arguments []string) error {
 	}
 	printWaitedPosts(ctx, apiClient, selectedPosts)
 	return nil
+}
+
+// preparePostWait does the lookups a wait needs before its first poll: it
+// points source at the channel or thread and returns the filter. The lookups
+// share the time one request may take, so a server that stopped answering
+// cannot hold the command here either.
+func preparePostWait(ctx context.Context, command *cobra.Command, arguments []string, source *postWaitSource, server *config.ServerProfile) (postWaitFilter, error) {
+	ctx, cancel := source.requestContext(ctx)
+	defer cancel()
+	apiClient := source.apiClient
+
+	filter := postWaitFilter{}
+	var err error
+	matchString, _ := command.Flags().GetString("match")
+	if matchString != "" {
+		filter.messagePattern, err = regexp.Compile(matchString)
+		if err != nil {
+			return filter, fmt.Errorf("commands: invalid --match: %w", err)
+		}
+	}
+
+	username, _ := command.Flags().GetString("user")
+	username = strings.TrimPrefix(username, "@")
+	if username != "" {
+		user, _, err := apiClient.GetUserByUsername(ctx, username, "")
+		if err != nil {
+			return filter, fmt.Errorf("commands: user %q not found: %w", username, err)
+		}
+		filter.userId = user.Id
+	}
+
+	isExcludingSelf, _ := command.Flags().GetBool("exclude-self")
+	if isExcludingSelf {
+		currentUser, _, err := apiClient.GetMe(ctx, "")
+		if err != nil {
+			return filter, fmt.Errorf("commands: getting current user: %w", err)
+		}
+		filter.excludeUserId = currentUser.Id
+	}
+
+	threadPostId, _ := command.Flags().GetString("thread")
+	if threadPostId != "" {
+		thread, err := resolveThread(ctx, apiClient, threadPostId)
+		if err != nil {
+			return filter, err
+		}
+		source.rootId = thread.RootID
+		filter.rootId = thread.RootID
+	} else {
+		teamId, err := resolveTeamId(ctx, command, apiClient, server)
+		if err != nil {
+			return filter, err
+		}
+		source.channelId, err = resolveChannelId(ctx, apiClient, teamId, arguments[0])
+		if err != nil {
+			return filter, err
+		}
+	}
+
+	filter.sinceMillis, err = resolvePostWaitCutoff(ctx, command, source)
+	return filter, err
 }
 
 func printWaitedPosts(ctx context.Context, apiClient *model.Client4, posts []*model.Post) {

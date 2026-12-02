@@ -167,6 +167,7 @@ mm post list <channel> --full-id               # show full 26-char post IDs
 mm post thread <post-id>                       # view a thread
 mm post wait <channel>                         # block until the next post in a channel
 mm post wait --thread <post-id> --timeout 2h   # block until a reply in that thread
+mm post wait --thread <post-id> --exclude-self  # ignore your own replies
 mm post wait --thread <post-id> --user alice --match 'fixed|back'  # a specific reply
 mm post wait --thread <post-id> --after <post-id>  # replies written after that post
 # post wait polls (--interval, default 30s), prints the matching posts and exits 0.
