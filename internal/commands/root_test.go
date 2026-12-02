@@ -2,6 +2,7 @@ package commands
 
 import (
 	"bytes"
+	"errors"
 	"testing"
 
 	"github.com/ziyan/mm/internal/printer"
@@ -85,5 +86,18 @@ func TestTeamFlag(t *testing.T) {
 	}
 	if flag.Shorthand != "T" {
 		t.Errorf("team shorthand = %q, want %q", flag.Shorthand, "T")
+	}
+}
+
+func TestExitCode(t *testing.T) {
+	timedOut := &exitCodeError{exitCode: ExitCodeTimeout, cause: errors.New("commands: no matching post within 1s")}
+	if got := ExitCode(timedOut); got != ExitCodeTimeout {
+		t.Errorf("ExitCode(timedOut) = %d, want %d", got, ExitCodeTimeout)
+	}
+	if got := timedOut.Error(); got != "commands: no matching post within 1s" {
+		t.Errorf("Error() = %q", got)
+	}
+	if got := ExitCode(errors.New("commands: anything else")); got != 1 {
+		t.Errorf("ExitCode(other) = %d, want 1", got)
 	}
 }

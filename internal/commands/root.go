@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/spf13/cobra"
@@ -38,4 +39,31 @@ func init() {
 
 func Execute() error {
 	return rootCommand.Execute()
+}
+
+// ExitCodeTimeout is the exit status of a command that gave up waiting. It is
+// the one timeout(1) uses, so that a script can tell "nothing arrived in time"
+// from a failure.
+const ExitCodeTimeout = 124
+
+// exitCodeError is an error that asks for an exit status other than 1.
+type exitCodeError struct {
+	exitCode int
+	cause    error
+}
+
+func (self *exitCodeError) Error() string {
+	return self.cause.Error()
+}
+
+func (self *exitCodeError) Unwrap() error {
+	return self.cause
+}
+
+// ExitCode returns the exit status for an error that Execute returned.
+func ExitCode(err error) int {
+	if exitError, isExitError := errors.AsType[*exitCodeError](err); isExitError {
+		return exitError.exitCode
+	}
+	return 1
 }
