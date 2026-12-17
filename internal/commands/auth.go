@@ -7,6 +7,7 @@ import (
 
 	"github.com/mattermost/mattermost/server/public/model"
 	"github.com/spf13/cobra"
+	"github.com/ziyan/mm/internal/client"
 	"github.com/ziyan/mm/internal/config"
 	"github.com/ziyan/mm/internal/printer"
 )
@@ -77,10 +78,7 @@ func authLoginRun(command *cobra.Command, arguments []string) error {
 	password, _ := command.Flags().GetString("password")
 	readonly, _ := command.Flags().GetBool("readonly")
 
-	serverUrl = strings.TrimRight(serverUrl, "/")
-	if !strings.HasPrefix(serverUrl, "http") {
-		serverUrl = "https://" + serverUrl
-	}
+	serverUrl = client.NormalizeServerUrl(serverUrl)
 
 	if profileName == "" {
 		profileName = strings.TrimPrefix(serverUrl, "https://")

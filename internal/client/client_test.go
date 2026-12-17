@@ -119,3 +119,20 @@ func TestSelectServerOverrides(t *testing.T) {
 		})
 	}
 }
+
+func TestNormalizeServerUrl(t *testing.T) {
+	tests := []struct {
+		input string
+		want  string
+	}{
+		{"mm.example.com", "https://mm.example.com"},
+		{"httpbin.example.com", "https://httpbin.example.com"},
+		{"HTTP://MM.Example.com:8065/", "http://mm.example.com:8065"},
+		{"https://mm.example.com/Chat/", "https://mm.example.com/Chat"},
+	}
+	for _, test := range tests {
+		if got := NormalizeServerUrl(test.input); got != test.want {
+			t.Errorf("NormalizeServerUrl(%q) = %q, want %q", test.input, got, test.want)
+		}
+	}
+}

@@ -25,11 +25,19 @@ func SetOverrides(serverUrl, token string) {
 	tokenOverride = token
 }
 
-func normalizeServerUrl(serverUrl string) string {
-	if !strings.HasPrefix(serverUrl, "http") {
-		serverUrl = "https://" + serverUrl
+// NormalizeServerUrl adds https when no scheme is given, lowercases the scheme
+// and the host, and drops trailing slashes.
+func NormalizeServerUrl(serverUrl string) string {
+	scheme, address, hasScheme := strings.Cut(serverUrl, "://")
+	if !hasScheme {
+		scheme, address = "https", serverUrl
 	}
-	return strings.TrimRight(serverUrl, "/")
+	host, path, hasPath := strings.Cut(strings.TrimRight(address, "/"), "/")
+	normalizedUrl := strings.ToLower(scheme) + "://" + strings.ToLower(host)
+	if hasPath {
+		normalizedUrl += "/" + path
+	}
+	return normalizedUrl
 }
 
 // selectServer returns the active profile with the overrides applied. With
@@ -42,12 +50,12 @@ func selectServer(configuration *config.Config) (*config.ServerProfile, error) {
 		}
 		server = &config.ServerProfile{}
 	}
-	if serverUrlOverride != "" && normalizeServerUrl(serverUrlOverride) != normalizeServerUrl(server.URL) {
+	if serverUrlOverride != "" && NormalizeServerUrl(serverUrlOverride) != NormalizeServerUrl(server.URL) {
 		// The token of the profile must not be sent to another server.
 		if tokenOverride == "" {
 			return nil, fmt.Errorf("client: --server %s is not the server of the active profile, so it needs --token", serverUrlOverride)
 		}
-		server.URL = normalizeServerUrl(serverUrlOverride)
+		server.URL = NormalizeServerUrl(serverUrlOverride)
 		server.TeamID = ""
 		server.TeamName = ""
 	}
@@ -67,7 +75,7 @@ func New() (*model.Client4, *config.ServerProfile, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	serverUrl := normalizeServerUrl(server.URL)
+	serverUrl := NormalizeServerUrl(server.URL)
 	apiClient := model.NewAPIv4Client(serverUrl)
 	apiClient.SetToken(server.Token)
 	apiClient.HTTPClient.Transport = newTransport()

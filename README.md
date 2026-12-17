@@ -92,7 +92,7 @@ mm notify                          # all events
 mm notify --event posted           # only new messages
 mm notify --channel town-square    # only one channel
 mm notify --mentions               # only posts that mention you, and direct messages
-mm notify --json                   # JSON output for scripting
+mm notify --json                   # JSON output for scripting, one event per line
 ```
 
 ## Usage

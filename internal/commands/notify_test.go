@@ -3,6 +3,7 @@ package commands
 import (
 	"bytes"
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/mattermost/mattermost/server/public/model"
@@ -47,6 +48,9 @@ func TestPrintEventJson(t *testing.T) {
 
 	if err := printEventJson(newTestEvent(model.WebsocketEventPosted, map[string]any{"mentions": `["user1"]`})); err != nil {
 		t.Fatalf("printEventJson() error = %v", err)
+	}
+	if lineCount := strings.Count(output.String(), "\n"); lineCount != 1 {
+		t.Errorf("an event takes %d lines, want 1", lineCount)
 	}
 	var decoded struct {
 		Event     string         `json:"event"`

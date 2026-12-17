@@ -52,15 +52,15 @@ func isPostMentioningUser(event *model.WebSocketEvent, userId string) bool {
 	return slices.Contains(mentionedUserIds, userId)
 }
 
-// printEventJson prints event as JSON. The fields of a WebSocketEvent are not
+// printEventJson prints event as JSON on one line. The fields of a WebSocketEvent are not
 // exported, so encoding it directly gives an empty object.
 func printEventJson(event *model.WebSocketEvent) error {
 	eventJson, err := event.ToJSON()
 	if err != nil {
 		return fmt.Errorf("commands: encoding event: %w", err)
 	}
-	printer.PrintJSON(json.RawMessage(eventJson))
-	return nil
+	_, err = fmt.Fprintf(printer.Stdout, "%s\n", eventJson)
+	return err
 }
 
 func notifyRun(command *cobra.Command, arguments []string) error {
