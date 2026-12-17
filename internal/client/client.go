@@ -11,20 +11,63 @@ import (
 	"github.com/ziyan/mm/internal/config"
 )
 
+// serverUrlOverride and tokenOverride replace the URL and the token of the
+// active profile for this run. Empty means the profile's own.
+var (
+	serverUrlOverride string
+	tokenOverride     string
+)
+
+// SetOverrides sets the server URL and the access token that New uses instead
+// of those of the active profile.
+func SetOverrides(serverUrl, token string) {
+	serverUrlOverride = serverUrl
+	tokenOverride = token
+}
+
+func normalizeServerUrl(serverUrl string) string {
+	if !strings.HasPrefix(serverUrl, "http") {
+		serverUrl = "https://" + serverUrl
+	}
+	return strings.TrimRight(serverUrl, "/")
+}
+
+// selectServer returns the active profile with the overrides applied. With
+// both overrides set, no profile is needed.
+func selectServer(configuration *config.Config) (*config.ServerProfile, error) {
+	server, err := configuration.ActiveServer()
+	if err != nil {
+		if serverUrlOverride == "" || tokenOverride == "" {
+			return nil, err
+		}
+		server = &config.ServerProfile{}
+	}
+	if serverUrlOverride != "" && normalizeServerUrl(serverUrlOverride) != normalizeServerUrl(server.URL) {
+		// The token of the profile must not be sent to another server.
+		if tokenOverride == "" {
+			return nil, fmt.Errorf("client: --server %s is not the server of the active profile, so it needs --token", serverUrlOverride)
+		}
+		server.URL = normalizeServerUrl(serverUrlOverride)
+		server.TeamID = ""
+		server.TeamName = ""
+	}
+	if tokenOverride != "" && tokenOverride != server.Token {
+		server.Token = tokenOverride
+		server.Username = ""
+	}
+	return server, nil
+}
+
 func New() (*model.Client4, *config.ServerProfile, error) {
 	configuration, err := config.Load()
 	if err != nil {
 		return nil, nil, fmt.Errorf("client: loading config: %w", err)
 	}
-	server, err := configuration.ActiveServer()
+	server, err := selectServer(configuration)
 	if err != nil {
 		return nil, nil, err
 	}
-	serverUrl := server.URL
-	if !strings.HasPrefix(serverUrl, "http") {
-		serverUrl = "https://" + serverUrl
-	}
-	serverUrl = strings.TrimRight(serverUrl, "/")
+	serverUrl := normalizeServerUrl(server.URL)
 	apiClient := model.NewAPIv4Client(serverUrl)
 	apiClient.SetToken(server.Token)
 	apiClient.HTTPClient.Transport = newTransport()

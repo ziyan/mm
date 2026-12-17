@@ -102,7 +102,7 @@ mm notify --json                   # JSON output for scripting
 ```
 --json               Output in JSON format
 --token string       Override access token
---server string      Override server URL
+--server string      Override server URL (another server also needs --token)
 -T, --team string    Override active team (by name)
 -l, --log-level      Log level: DEBUG, INFO, WARNING, ERROR, CRITICAL (default: WARNING)
 ```

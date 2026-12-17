@@ -12,6 +12,7 @@ The format is based loosely on Keep a Changelog, and versions are recorded using
 
 ### Fixed
 
+- The global `--server` and `--token` flags are applied. They were accepted and ignored, so a command ran against the active profile. `--server` with another server needs `--token`, so that a saved token is never sent there.
 - `mm notify --json` prints each event instead of `{}`, and no longer mixes status lines into the JSON.
 - `mm notify` fails when the server stops answering instead of waiting forever on a dead connection.
 
