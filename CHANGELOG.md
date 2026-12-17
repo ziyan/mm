@@ -4,6 +4,12 @@ All notable changes to mm will be documented in this file.
 
 The format is based loosely on Keep a Changelog, and versions are recorded using repository tags.
 
+## [0.11.0] - 2026-12-17
+
+### Added
+
+- `mm notify --mentions` streams only new posts that mention you, direct messages included. `mm notify --json` prints each event on one line instead of `{}`, `mm notify` fails on a dead connection instead of waiting forever, and the global `--server` and `--token` flags are applied instead of ignored. (#46)
+
 ## [0.10.1] - 2026-12-02
 
 ### Fixed
