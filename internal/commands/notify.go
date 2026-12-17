@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"slices"
 	"strings"
 	"syscall"
 
@@ -20,12 +21,46 @@ func init() {
 	notifyCommand := &cobra.Command{
 		Use:   "notify",
 		Short: "Stream real-time notifications via WebSocket",
-		RunE:  notifyRun,
+		Long: `Stream real-time notifications via WebSocket until interrupted.
+
+With --mentions, only new posts that mention you are printed, as the server
+decides it: by name or keyword, through @channel, @all, @here or a group, and
+in direct messages. Posts written while the stream is not connected are not
+shown.
+
+The command fails when the connection is lost, so a script can start it again.`,
+		RunE: notifyRun,
 	}
 	notifyCommand.Flags().StringArray("event", nil, "Filter to specific event types (e.g., posted, typing)")
 	notifyCommand.Flags().String("channel", "", "Filter to a specific channel name")
+	notifyCommand.Flags().Bool("mentions", false, "Only new posts that mention you, direct messages included")
 
 	rootCommand.AddCommand(notifyCommand)
+}
+
+// isPostMentioningUser reports whether event is a new post that mentions the
+// user. The server lists the mentioned users as a JSON array inside a string.
+func isPostMentioningUser(event *model.WebSocketEvent, userId string) bool {
+	if event.EventType() != model.WebsocketEventPosted {
+		return false
+	}
+	mentionsJson, _ := event.GetData()["mentions"].(string)
+	var mentionedUserIds []string
+	if err := json.Unmarshal([]byte(mentionsJson), &mentionedUserIds); err != nil {
+		return false
+	}
+	return slices.Contains(mentionedUserIds, userId)
+}
+
+// printEventJson prints event as JSON on one line. The fields of a WebSocketEvent are not
+// exported, so encoding it directly gives an empty object.
+func printEventJson(event *model.WebSocketEvent) error {
+	eventJson, err := event.ToJSON()
+	if err != nil {
+		return fmt.Errorf("commands: encoding event: %w", err)
+	}
+	_, err = fmt.Fprintf(printer.Stdout, "%s\n", eventJson)
+	return err
 }
 
 func notifyRun(command *cobra.Command, arguments []string) error {
@@ -34,6 +69,15 @@ func notifyRun(command *cobra.Command, arguments []string) error {
 		return err
 	}
 	ctx := context.Background()
+
+	var mentionedUserId string
+	if isMentionsOnly, _ := command.Flags().GetBool("mentions"); isMentionsOnly {
+		currentUser, _, err := apiClient.GetMe(ctx, "")
+		if err != nil {
+			return fmt.Errorf("commands: getting current user: %w", err)
+		}
+		mentionedUserId = currentUser.Id
+	}
 
 	websocketUrl := client.WebSocketURL(server.URL)
 
@@ -91,7 +135,9 @@ func notifyRun(command *cobra.Command, arguments []string) error {
 	bold := color.New(color.Bold)
 	dim := color.New(color.Faint)
 
-	printer.PrintInfo("Listening for events... (Ctrl+C to stop)")
+	if !printer.JSONOutput {
+		printer.PrintInfo("Listening for events... (Ctrl+C to stop)")
+	}
 
 	signalChannel := make(chan os.Signal, 1)
 	signal.Notify(signalChannel, syscall.SIGINT, syscall.SIGTERM)
@@ -99,8 +145,13 @@ func notifyRun(command *cobra.Command, arguments []string) error {
 	for {
 		select {
 		case <-signalChannel:
-			printer.PrintInfo("\nDisconnected.")
+			if !printer.JSONOutput {
+				printer.PrintInfo("\nDisconnected.")
+			}
 			return nil
+
+		case <-websocketClient.PingTimeoutChannel:
+			return fmt.Errorf("commands: websocket connection timed out")
 
 		case event, ok := <-websocketClient.EventChannel:
 			if !ok {
@@ -112,6 +163,9 @@ func notifyRun(command *cobra.Command, arguments []string) error {
 			if len(eventFilterSet) > 0 && !eventFilterSet[eventType] {
 				continue
 			}
+			if mentionedUserId != "" && !isPostMentioningUser(event, mentionedUserId) {
+				continue
+			}
 			if channelFilterId != "" {
 				broadcast := event.GetBroadcast()
 				if broadcast != nil && broadcast.ChannelId != channelFilterId {
@@ -120,7 +174,9 @@ func notifyRun(command *cobra.Command, arguments []string) error {
 			}
 
 			if printer.JSONOutput {
-				printer.PrintJSON(event)
+				if err := printEventJson(event); err != nil {
+					return err
+				}
 				continue
 			}
 

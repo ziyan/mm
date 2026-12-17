@@ -91,7 +91,8 @@ mm post list town-square -n 50  # last 50 messages
 mm notify                          # all events
 mm notify --event posted           # only new messages
 mm notify --channel town-square    # only one channel
-mm notify --json                   # JSON output for scripting
+mm notify --mentions               # only posts that mention you, and direct messages
+mm notify --json                   # JSON output for scripting, one event per line
 ```
 
 ## Usage
@@ -101,7 +102,7 @@ mm notify --json                   # JSON output for scripting
 ```
 --json               Output in JSON format
 --token string       Override access token
---server string      Override server URL
+--server string      Override server URL (another server also needs --token)
 -T, --team string    Override active team (by name)
 -l, --log-level      Log level: DEBUG, INFO, WARNING, ERROR, CRITICAL (default: WARNING)
 ```
@@ -535,7 +536,7 @@ The following Mattermost REST API (v4) endpoint groups are fully supported:
 | **Sessions** | `auth` | List sessions, revoke session, revoke all |
 | **Access tokens** | `auth` | Create, list, revoke personal access tokens |
 | **Server** | `server` | Ping with status, client config/server info |
-| **WebSocket** | `notify` | Real-time event streaming with event type and channel filters |
+| **WebSocket** | `notify` | Real-time event streaming with event type, channel and mention filters |
 | **Archive** | `archive` | Incremental local archive of posts and attachments, offline search, status |
 | **Authentication** | `auth` | Login (token or password), multi-profile management |
 

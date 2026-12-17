@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/spf13/cobra"
+	"github.com/ziyan/mm/internal/client"
 	mmlog "github.com/ziyan/mm/internal/logging"
 	"github.com/ziyan/mm/internal/printer"
 	"github.com/ziyan/mm/internal/version"
@@ -21,6 +22,11 @@ var rootCommand = &cobra.Command{
 
 		logLevel, _ := command.Flags().GetString("log-level")
 		mmlog.Setup(logLevel)
+
+		// Read from the root, since auth login has a --token of its own.
+		serverUrl, _ := command.Root().PersistentFlags().GetString("server")
+		token, _ := command.Root().PersistentFlags().GetString("token")
+		client.SetOverrides(serverUrl, token)
 	},
 	SilenceUsage:  true,
 	SilenceErrors: true,
@@ -29,7 +35,7 @@ var rootCommand = &cobra.Command{
 func init() {
 	rootCommand.PersistentFlags().Bool("json", false, "Output in JSON format")
 	rootCommand.PersistentFlags().String("token", "", "Override access token")
-	rootCommand.PersistentFlags().String("server", "", "Override server URL")
+	rootCommand.PersistentFlags().String("server", "", "Override server URL (another server also needs --token)")
 	rootCommand.PersistentFlags().StringP("team", "T", "", "Override active team (by name)")
 	rootCommand.PersistentFlags().StringP("log-level", "l", "WARNING", "Log level (DEBUG, INFO, WARNING, ERROR, CRITICAL)")
 

@@ -103,6 +103,9 @@ func teamSwitchRun(command *cobra.Command, arguments []string) error {
 	}
 
 	profile := configuration.Profiles[server.Name]
+	if profile.URL != server.URL {
+		return fmt.Errorf("commands: team switch changes the active profile, so it cannot be used with another --server")
+	}
 	profile.TeamID = team.Id
 	profile.TeamName = team.Name
 	configuration.Profiles[server.Name] = profile
